@@ -1,0 +1,6 @@
+{
+  "name": "Hệ Thống Kiểm Tra Dữ Liệu XML BHYT",
+  "description": "Phần mềm kiểm tra, đối chiếu và phân tích lỗi dữ liệu Excel XML1 và XML3 trước khi gửi cổng giám định BHYT.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
