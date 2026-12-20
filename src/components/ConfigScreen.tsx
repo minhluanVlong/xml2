@@ -647,7 +647,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
                 <p className="text-xs text-slate-600 leading-relaxed">
                   Chỉ cảnh báo <strong className="text-slate-900">Găng tay</strong> và{' '}
                   <strong className="text-slate-900">Khẩu trang</strong>. Tự động bỏ qua{' '}
-                  <strong className="text-slate-900">Bơm tiêm, Kim tiêm</strong> và các vật tư thông thường khác.
+                  <strong className="text-slate-900">Bơm tiêm, Kim tiêm</strong> và các vật tư thông thường khác. Dòng vật tư y tế không bắt buộc <strong className="text-slate-900">NGAY_KQ</strong> và được phép để trống <strong className="text-slate-900">TEN_DICH_VU</strong>.
                 </p>
               </div>
             </div>

@@ -75,7 +75,7 @@ export const OverviewScreen: React.FC<OverviewScreenProps> = ({
                 onClick={() => onNavigate('tests')}
                 className="inline-flex items-center gap-2 px-4 py-2.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap"
               >
-                <span>Chạy 29 kịch bản kiểm thử</span>
+                <span>Chạy 30 kịch bản kiểm thử</span>
               </button>
             </div>
           </div>
@@ -161,7 +161,7 @@ export const OverviewScreen: React.FC<OverviewScreenProps> = ({
               Lọc vật tư chính xác
             </h4>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Cột TEN_VAT_TU chỉ rà soát găng tay và khẩu trang; bỏ qua bơm tiêm, kim tiêm và các vật tư thông thường khác.
+              Cột TEN_VAT_TU chỉ rà soát găng tay và khẩu trang; bỏ qua bơm tiêm, kim tiêm. Dòng vật tư không cần NGAY_KQ và được để trống TEN_DICH_VU.
             </p>
           </div>
         </div>

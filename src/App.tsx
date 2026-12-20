@@ -98,7 +98,7 @@ const SCREEN_TITLES: Record<ScreenKey, string> = {
   config: 'Cấu hình kiểm tra và danh mục mã máy',
   results: 'Chi tiết kết quả kiểm tra',
   export: 'Xuất báo cáo Excel',
-  tests: 'Kiểm thử 29 kịch bản nghiệp vụ',
+  tests: 'Kiểm thử 30 kịch bản nghiệp vụ',
 };
 
 export default function App() {

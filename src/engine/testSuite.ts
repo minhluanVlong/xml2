@@ -1052,6 +1052,51 @@ export async function runAll25TestCases(): Promise<TestCaseResult[]> {
         };
       },
     },
+    {
+      index: 30,
+      name: 'Vật tư y tế không cần NGAY_KQ và được để trống TEN_DICH_VU',
+      description:
+        'Dòng vật tư y tế (có TEN_VAT_TU) để trống TEN_DICH_VU và NGAY_KQ được coi là hợp lệ; găng tay chỉ báo 1 lỗi vật tư (không báo thiếu TEN_DICH_VU/NGAY_KQ); dòng DVKT thường thiếu cả hai vẫn báo 2 lỗi thiếu dữ liệu.',
+      xml1: [makeXml1(2, {})],
+      xml3: [
+        makeXml3(2, {
+          TEN_DICH_VU: '',
+          TEN_VAT_TU: 'Bơm tiêm 5ml',
+          NGAY_KQ: '',
+        }),
+        makeXml3(3, {
+          TEN_DICH_VU: '',
+          TEN_VAT_TU: 'Găng tay y tế',
+          NGAY_KQ: '',
+        }),
+        makeXml3(4, {
+          TEN_DICH_VU: '',
+          TEN_VAT_TU: '',
+          NGAY_KQ: '',
+        }),
+      ],
+      expected: 'THIEU_DU_LIEU=3 (1 găng tay + 2 thiếu ở DVKT thường), Hợp lệ=1 (bơm tiêm)',
+      verify: (r) => {
+        const missingName = r.issues.filter(
+          (i) => i.LOAI_LOI === 'XML3 thiếu TEN_DICH_VU'
+        ).length;
+        const missingKq = r.issues.filter(
+          (i) => i.LOAI_LOI === 'XML3 thiếu NGAY_KQ'
+        ).length;
+        const supplyErr = r.issues.filter(
+          (i) => i.LOAI_LOI === 'TEN_VAT_TU chứa Găng tay / Khẩu trang'
+        ).length;
+        return {
+          passed:
+            r.summary.categoryCounts.THIEU_DU_LIEU === 3 &&
+            missingName === 1 &&
+            missingKq === 1 &&
+            supplyErr === 1 &&
+            r.summary.totalValidRecords === 1,
+          actual: `THIEU_DU_LIEU=${r.summary.categoryCounts.THIEU_DU_LIEU} (thiếu tên DV=${missingName}, thiếu NGAY_KQ=${missingKq}, vật tư=${supplyErr}), Hợp lệ=${r.summary.totalValidRecords}`,
+        };
+      },
+    },
   ];
 
   const results: TestCaseResult[] = [];

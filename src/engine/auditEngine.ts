@@ -670,7 +670,11 @@ export async function runBhytAudit(
     }
 
     // 2) XML3 Completeness & Excluded Supply Filter (TEN_VAT_TU: Găng tay / Khẩu trang)
-    if (r3.TEN_VAT_TU && isExcludedSupply(r3.TEN_VAT_TU)) {
+    const isMedicalSupplyRow = Boolean(
+      r3.TEN_VAT_TU && r3.TEN_VAT_TU.trim() !== ''
+    );
+
+    if (isMedicalSupplyRow && isExcludedSupply(r3.TEN_VAT_TU)) {
       pushIssue({
         category: 'THIEU_DU_LIEU',
         severity: 'NHOM_1_LOI',
@@ -698,7 +702,8 @@ export async function runBhytAudit(
       });
     }
 
-    if (!r3.TEN_DICH_VU) {
+    // Đối với dòng vật tư y tế (có TEN_VAT_TU), để trống TEN_DICH_VU là hợp lệ
+    if (!r3.TEN_DICH_VU && !isMedicalSupplyRow) {
       pushIssue({
         category: 'THIEU_DU_LIEU',
         severity: 'NHOM_3_THIEU_DU_LIEU',
@@ -792,7 +797,11 @@ export async function runBhytAudit(
       });
     }
 
-    if (r3.NGAY_KQ.status !== 'valid') {
+    // Đối với dòng vật tư y tế (có TEN_VAT_TU), không bắt buộc có NGAY_KQ (giờ kết quả)
+    if (
+      r3.NGAY_KQ.status !== 'valid' &&
+      !(isMedicalSupplyRow && r3.NGAY_KQ.status === 'missing')
+    ) {
       pushIssue({
         category: 'THIEU_DU_LIEU',
         severity: 'NHOM_3_THIEU_DU_LIEU',
