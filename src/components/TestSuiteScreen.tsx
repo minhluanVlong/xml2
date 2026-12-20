@@ -23,19 +23,19 @@ export const TestSuiteScreen: React.FC = () => {
       <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <h2 className="text-lg font-semibold text-slate-900">
-            Kiểm thử 27 kịch bản nghiệp vụ với dữ liệu giả lập
+            Kiểm thử 29 kịch bản nghiệp vụ với dữ liệu giả lập
           </h2>
           <p className="text-xs text-slate-500">
-            Chạy kiểm tra tự động toàn bộ các tình huống nghiệp vụ (mã máy 13 nhóm, 10 cặp thời gian, trùng y lệnh bác sĩ, trùng thời điểm người thực hiện, trùng giường, giờ rời giường nội khoa ngày xuất viện &gt; 4 giờ, lọc vật tư găng tay/khẩu trang, thiếu dữ liệu, lỗi liên kết).
+            Chạy kiểm tra tự động toàn bộ các tình huống nghiệp vụ (mã máy 13 nhóm, 10 cặp thời gian, trùng y lệnh bác sĩ XML3 / XML2 / chéo XML2+XML3 kèm NGAY_RA, trùng thời điểm người thực hiện kèm NGAY_RA, trùng giường, giờ rời giường nội khoa ngày xuất viện &gt; 4 giờ, lọc vật tư găng tay/khẩu trang và bỏ qua bơm tiêm/kim tiêm, thiếu dữ liệu, lỗi liên kết).
           </p>
         </div>
         <button
           onClick={handleRunTests}
           disabled={isRunning}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-400 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-700 hover:bg-sky-800 disabled:bg-slate-400 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
         >
           <Play className="w-4 h-4" />
-          <span>{isRunning ? 'Đang chạy kiểm thử...' : 'Chạy tất cả 27 kịch bản'}</span>
+          <span>{isRunning ? 'Đang chạy kiểm thử...' : 'Chạy tất cả 29 kịch bản'}</span>
         </button>
       </div>
 
@@ -89,12 +89,12 @@ export const TestSuiteScreen: React.FC = () => {
                     </td>
                     <td className="py-3 px-4 text-center whitespace-nowrap">
                       {r.passed ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                        <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>Đạt</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-red-50 text-red-700 border border-red-200 font-semibold">
+                        <span className="inline-flex items-center gap-1 text-red-700 font-semibold">
                           <XCircle className="w-3.5 h-3.5" />
                           <span>Không đạt</span>
                         </span>

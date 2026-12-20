@@ -14,6 +14,7 @@ import {
   ParsedDateResult,
   SeverityGroup,
   Xml1Row,
+  Xml2Row,
   Xml3Row,
 } from '../types/bhyt';
 
@@ -125,6 +126,10 @@ function isNebulizerService(serviceName: string): boolean {
 function isExcludedSupply(tenVatTu: string): boolean {
   const norm = tenVatTu.trim().toLowerCase();
   if (!norm) return false;
+  // Bỏ qua các vật tư y tế thông thường như bơm tiêm, kim tiêm
+  if (norm.includes('bơm tiêm') || norm.includes('kim tiêm')) {
+    return false;
+  }
   return norm.includes('găng tay') || norm.includes('khẩu trang');
 }
 
@@ -133,7 +138,8 @@ export async function runBhytAudit(
   xml3Rows: Xml3Row[],
   config: AuditConfig,
   onProgress?: (progress: AuditProgress) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  xml2Rows: Xml2Row[] = []
 ): Promise<AuditReport> {
   const startTime = performance.now();
   const issues: AuditIssue[] = [];
@@ -476,11 +482,11 @@ export async function runBhytAudit(
   reportProgress(25, 'Đang đối chiếu từng dòng dịch vụ XML3 với XML1...');
   checkAbort(signal);
 
-  // Rule 1: Same MA_BAC_SI + same NGAY_YL across >= 2 different patients (excluding Giường & Khí dung)
-  const doctorOrderMap = new Map<
-    string,
-    Array<{ row: Xml3Row; xml1?: Xml1Row }>
-  >();
+  // Rule 1: Same MA_BAC_SI + same NGAY_YL across >= 2 different patients (XML2 Thuốc & XML3 DVKT, excluding Giường & Khí dung)
+  type DoctorOrderEntry =
+    | { source: 'XML3'; row: Xml3Row; xml1?: Xml1Row }
+    | { source: 'XML2'; row: Xml2Row; xml1?: Xml1Row };
+  const doctorOrderMap = new Map<string, DoctorOrderEntry[]>();
 
   // Rule 2: Same NGUOI_THUC_HIEN + same NGAY_TH_YL across >= 2 different patients (excluding Giường)
   const performerExecMap = new Map<
@@ -680,10 +686,10 @@ export async function runBhytAudit(
         ...commonXml3Fields,
         ...baseDates,
         LOAI_LOI: 'TEN_VAT_TU chứa Găng tay / Khẩu trang',
-        NOI_DUNG_LOI: `Cột TEN_VAT_TU có tên "${r3.TEN_VAT_TU}" (găng tay hoặc khẩu trang) – phát hiện sai quy định, cần rà soát loại trừ.`,
+        NOI_DUNG_LOI: `Cột TEN_VAT_TU có tên "${r3.TEN_VAT_TU}" (găng tay hoặc khẩu trang) – cần rà soát loại trừ. Các vật tư khác như bơm tiêm, kim tiêm được bỏ qua.`,
         GIA_TRI_THUC_TE: `TEN_VAT_TU = ${r3.TEN_VAT_TU}`,
         DIEU_KIEN_KIEM_TRA:
-          'Cột TEN_VAT_TU không được chứa găng tay hoặc khẩu trang',
+          'Chỉ kiểm tra găng tay hoặc khẩu trang (bỏ qua bơm tiêm, kim tiêm và các vật tư khác)',
         DONG_XML1: dongXml1,
         DONG_XML3: dongXml3,
         sourceRecordKey: r3Key,
@@ -1090,9 +1096,11 @@ export async function runBhytAudit(
       const docKey = `${r3.MA_BAC_SI.trim()}||${r3.NGAY_YL.timestampMs}`;
       const existing = doctorOrderMap.get(docKey);
       if (existing) {
-        existing.push({ row: r3, xml1: linkedXml1 });
+        existing.push({ source: 'XML3', row: r3, xml1: linkedXml1 });
       } else {
-        doctorOrderMap.set(docKey, [{ row: r3, xml1: linkedXml1 }]);
+        doctorOrderMap.set(docKey, [
+          { source: 'XML3', row: r3, xml1: linkedXml1 },
+        ]);
       }
     }
 
@@ -1182,9 +1190,202 @@ export async function runBhytAudit(
   }
 
   // =========================================================================
-  // PHASE 3: Rule 1 — Duplicate Doctor Order (MA_BAC_SI + NGAY_YL across different patients)
+  // PHASE 2B: Iterate XML2 Rows (Thuốc) — Link to XML1 & Collect for Doctor Order Check
   // =========================================================================
-  reportProgress(75, 'Đang phân tích trùng y lệnh theo bác sĩ (MA_BAC_SI + NGAY_YL)...');
+  if (xml2Rows.length > 0) {
+    reportProgress(
+      70,
+      `Đang đối chiếu ${xml2Rows.length.toLocaleString('vi-VN')} dòng thuốc XML2 với XML1...`
+    );
+    checkAbort(signal);
+
+    for (let i = 0; i < xml2Rows.length; i++) {
+      if (i % 1500 === 0) {
+        checkAbort(signal);
+        await yieldToEventLoop();
+      }
+
+      const r2 = xml2Rows[i];
+      const r2Key = `xml2:${r2.excelRow}`;
+      const xml1Candidates = r2.MA_LK ? xml1ByMaLk.get(r2.MA_LK) : undefined;
+      const isUniqueXml1Link = Boolean(
+        xml1Candidates && xml1Candidates.length === 1
+      );
+      const linkedXml1 = isUniqueXml1Link ? xml1Candidates![0] : undefined;
+
+      const hoTen =
+        linkedXml1?.HO_TEN ||
+        (duplicatedXml1MaLk.has(r2.MA_LK) ? '(XML1 trùng MA_LK)' : '-');
+      const maBn = linkedXml1?.MA_BN || '-';
+      const displayMaKhoa = r2.MA_KHOA || linkedXml1?.MA_KHOA || '-';
+      const itemLabel = r2.TEN_THUOC || r2.MA_THUOC || '(Thuốc XML2)';
+      const dongXml1 = linkedXml1
+        ? String(linkedXml1.excelRow)
+        : xml1Candidates && xml1Candidates.length > 1
+          ? xml1Candidates.map((x) => x.excelRow).join(', ')
+          : '-';
+      const dongXml2 = String(r2.excelRow);
+
+      const baseXml2Dates = {
+        NGAY_VAO: linkedXml1 ? formatDateDisplay(linkedXml1.NGAY_VAO) : '-',
+        NGAY_YL: formatDateDisplay(r2.NGAY_YL),
+        NGAY_TH_YL: formatDateDisplay(r2.NGAY_TH_YL),
+        NGAY_KQ: '-',
+        NGAY_RA: linkedXml1 ? formatDateDisplay(linkedXml1.NGAY_RA) : '-',
+      };
+
+      if (!r2.MA_LK) {
+        pushIssue({
+          category: 'THIEU_DU_LIEU',
+          severity: 'NHOM_3_THIEU_DU_LIEU',
+          HO_TEN: '-',
+          MA_BN: '-',
+          MA_LK: '(Trống)',
+          MA_KHOA: r2.MA_KHOA || '-',
+          MA_GIUONG: '-',
+          TEN_DICH_VU: itemLabel,
+          MA_DICH_VU: r2.MA_THUOC || '-',
+          MA_MAY: '-',
+          MA_MAY_3176: '-',
+          MA_BAC_SI: r2.MA_BAC_SI || '-',
+          NGUOI_THUC_HIEN: '-',
+          TEN_VAT_TU: '-',
+          ...baseXml2Dates,
+          LOAI_LOI: 'XML2 thiếu MA_LK',
+          NOI_DUNG_LOI:
+            'Dòng thuốc XML2 bị bỏ trống MA_LK nên không thể liên kết với XML1.',
+          GIA_TRI_THUC_TE: 'MA_LK = (Trống)',
+          DIEU_KIEN_KIEM_TRA: 'MA_LK trong XML2 phải có dữ liệu',
+          DONG_XML1: '-',
+          DONG_XML2: dongXml2,
+          DONG_XML3: '-',
+          NGUON_DU_LIEU: 'XML2 (Thuốc)',
+          sourceRecordKey: r2Key,
+          xml2Raw: r2.raw,
+        });
+      } else if (!xml1Candidates || xml1Candidates.length === 0) {
+        pushIssue({
+          category: 'BAT_THUONG_LIEN_KET',
+          severity: 'NHOM_1_LOI',
+          HO_TEN: '-',
+          MA_BN: '-',
+          MA_LK: r2.MA_LK,
+          MA_KHOA: r2.MA_KHOA || '-',
+          MA_GIUONG: '-',
+          TEN_DICH_VU: itemLabel,
+          MA_DICH_VU: r2.MA_THUOC || '-',
+          MA_MAY: '-',
+          MA_MAY_3176: '-',
+          MA_BAC_SI: r2.MA_BAC_SI || '-',
+          NGUOI_THUC_HIEN: '-',
+          TEN_VAT_TU: '-',
+          ...baseXml2Dates,
+          LOAI_LOI: 'XML2: MA_LK không tồn tại trong XML1',
+          NOI_DUNG_LOI: `Dòng thuốc XML2 có MA_LK "${r2.MA_LK}" nhưng không tìm thấy bản ghi tương ứng trong file XML1.`,
+          GIA_TRI_THUC_TE: `MA_LK = ${r2.MA_LK} (Không có trong XML1)`,
+          DIEU_KIEN_KIEM_TRA: 'MA_LK của XML2 phải tồn tại trong XML1',
+          DONG_XML1: 'Không tìm thấy',
+          DONG_XML2: dongXml2,
+          DONG_XML3: '-',
+          NGUON_DU_LIEU: 'XML2 (Thuốc)',
+          sourceRecordKey: r2Key,
+          xml2Raw: r2.raw,
+        });
+      } else if (xml1Candidates.length > 1) {
+        pushIssue({
+          category: 'CAN_XAC_MINH',
+          severity: 'NHOM_2_CANH_BAO',
+          HO_TEN: hoTen,
+          MA_BN: '-',
+          MA_LK: r2.MA_LK,
+          MA_KHOA: displayMaKhoa,
+          MA_GIUONG: '-',
+          TEN_DICH_VU: itemLabel,
+          MA_DICH_VU: r2.MA_THUOC || '-',
+          MA_MAY: '-',
+          MA_MAY_3176: '-',
+          MA_BAC_SI: r2.MA_BAC_SI || '-',
+          NGUOI_THUC_HIEN: '-',
+          TEN_VAT_TU: '-',
+          ...baseXml2Dates,
+          LOAI_LOI: 'XML2: Không thể ghép nối do XML1 trùng MA_LK',
+          NOI_DUNG_LOI: `XML1 có ${xml1Candidates.length} bản ghi cùng MA_LK "${r2.MA_LK}". Không tự động ghép nối NGAY_RA cho dòng thuốc XML2.`,
+          GIA_TRI_THUC_TE: `XML1 dòng: ${dongXml1} | XML2 dòng: ${dongXml2}`,
+          DIEU_KIEN_KIEM_TRA:
+            'Liên kết 1-nhiều giữa XML1 và XML2 theo MA_LK duy nhất',
+          DONG_XML1: dongXml1,
+          DONG_XML2: dongXml2,
+          DONG_XML3: '-',
+          NGUON_DU_LIEU: 'XML2 (Thuốc)',
+          sourceRecordKey: r2Key,
+          xml2Raw: r2.raw,
+        });
+      }
+
+      if (r2.NGAY_YL.status !== 'valid') {
+        pushIssue({
+          category: 'THIEU_DU_LIEU',
+          severity: 'NHOM_3_THIEU_DU_LIEU',
+          HO_TEN: hoTen,
+          MA_BN: maBn,
+          MA_LK: r2.MA_LK || '-',
+          MA_KHOA: displayMaKhoa,
+          MA_GIUONG: '-',
+          TEN_DICH_VU: itemLabel,
+          MA_DICH_VU: r2.MA_THUOC || '-',
+          MA_MAY: '-',
+          MA_MAY_3176: '-',
+          MA_BAC_SI: r2.MA_BAC_SI || '-',
+          NGUOI_THUC_HIEN: '-',
+          TEN_VAT_TU: '-',
+          ...baseXml2Dates,
+          LOAI_LOI:
+            r2.NGAY_YL.status === 'missing'
+              ? 'XML2 thiếu NGAY_YL'
+              : 'XML2 sai định dạng NGAY_YL',
+          NOI_DUNG_LOI:
+            r2.NGAY_YL.status === 'missing'
+              ? 'Dòng thuốc XML2 thiếu NGAY_YL – chưa đủ căn cứ để kiểm tra trùng y lệnh.'
+              : `Giá trị NGAY_YL trong XML2 không đúng định dạng ngày giờ: "${r2.NGAY_YL.rawDisplay}".`,
+          GIA_TRI_THUC_TE: `NGAY_YL = ${r2.NGAY_YL.rawDisplay || '(Trống)'}`,
+          DIEU_KIEN_KIEM_TRA:
+            'NGAY_YL trong XML2 phải có dữ liệu và đúng định dạng ngày giờ',
+          DONG_XML1: dongXml1,
+          DONG_XML2: dongXml2,
+          DONG_XML3: '-',
+          NGUON_DU_LIEU: 'XML2 (Thuốc)',
+          sourceRecordKey: r2Key,
+          xml1Raw: linkedXml1?.raw,
+          xml2Raw: r2.raw,
+        });
+      }
+
+      if (
+        config.enableDuplicateOrderCheck &&
+        r2.MA_BAC_SI &&
+        r2.NGAY_YL.status === 'valid' &&
+        r2.NGAY_YL.timestampMs !== null
+      ) {
+        const docKey = `${r2.MA_BAC_SI.trim()}||${r2.NGAY_YL.timestampMs}`;
+        const existing = doctorOrderMap.get(docKey);
+        if (existing) {
+          existing.push({ source: 'XML2', row: r2, xml1: linkedXml1 });
+        } else {
+          doctorOrderMap.set(docKey, [
+            { source: 'XML2', row: r2, xml1: linkedXml1 },
+          ]);
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // PHASE 3: Rule 1 — Duplicate Doctor Order (MA_BAC_SI + NGAY_YL across XML2 & XML3)
+  // =========================================================================
+  reportProgress(
+    75,
+    'Đang phân tích trùng y lệnh theo bác sĩ (MA_BAC_SI + NGAY_YL) trên XML2 & XML3...'
+  );
   checkAbort(signal);
   await yieldToEventLoop();
 
@@ -1207,27 +1408,126 @@ export async function runBhytAudit(
     if (distinctPatients.size < 2) continue;
 
     const first = items[0];
-    const groupMembers: GroupPatientDetail[] = items.map(({ row, xml1 }) => ({
-      HO_TEN: xml1?.HO_TEN || '-',
-      MA_BN: xml1?.MA_BN || '-',
-      MA_LK: row.MA_LK || '-',
-      MA_KHOA: row.MA_KHOA || xml1?.MA_KHOA || '-',
-      STT: row.STT || '-',
-      MA_BAC_SI: row.MA_BAC_SI,
-      TEN_DICH_VU: row.TEN_DICH_VU || '-',
-      NGAY_YL: row.NGAY_YL.formatted,
-      NGAY_TH_YL: formatDateDisplay(row.NGAY_TH_YL),
-      DONG_XML1: xml1 ? String(xml1.excelRow) : '-',
-      DONG_XML3: String(row.excelRow),
-    }));
+    const hasXml2 = items.some((x) => x.source === 'XML2');
+    const hasXml3 = items.some((x) => x.source === 'XML3');
+    const sourceSummary =
+      hasXml2 && hasXml3
+        ? 'XML2 + XML3 (Thuốc & DVKT)'
+        : hasXml2
+          ? 'XML2 (Thuốc)'
+          : 'XML3 (DVKT)';
+
+    // Track per-patient NGAY_RA clearly (avoid duplicates for same patient)
+    const patientNgayRaMap = new Map<string, string>();
+    const groupMembers: GroupPatientDetail[] = items.map((entry) => {
+      const { source, row, xml1 } = entry;
+      const patientLabel = xml1?.HO_TEN || row.MA_LK || '-';
+      const ngayRaFmt = xml1 ? formatDateDisplay(xml1.NGAY_RA) : '(Chưa khớp XML1)';
+      if (!patientNgayRaMap.has(patientLabel)) {
+        patientNgayRaMap.set(patientLabel, ngayRaFmt);
+      }
+
+      if (source === 'XML2') {
+        const drugName = row.TEN_THUOC || row.MA_THUOC || '(Thuốc XML2)';
+        return {
+          HO_TEN: xml1?.HO_TEN || '-',
+          MA_BN: xml1?.MA_BN || '-',
+          MA_LK: row.MA_LK || '-',
+          MA_KHOA: row.MA_KHOA || xml1?.MA_KHOA || '-',
+          STT: row.STT || '-',
+          NGUON_DU_LIEU: 'XML2',
+          MA_MUC: row.MA_THUOC || '-',
+          MA_BAC_SI: row.MA_BAC_SI,
+          TEN_DICH_VU: drugName,
+          NGAY_VAO: xml1 ? formatDateDisplay(xml1.NGAY_VAO) : '-',
+          NGAY_RA: ngayRaFmt,
+          NGAY_YL: row.NGAY_YL.formatted,
+          NGAY_TH_YL: formatDateDisplay(row.NGAY_TH_YL),
+          DONG_XML1: xml1 ? String(xml1.excelRow) : '-',
+          DONG_XML2: String(row.excelRow),
+          DONG_XML3: '-',
+        };
+      }
+
+      return {
+        HO_TEN: xml1?.HO_TEN || '-',
+        MA_BN: xml1?.MA_BN || '-',
+        MA_LK: row.MA_LK || '-',
+        MA_KHOA: row.MA_KHOA || xml1?.MA_KHOA || '-',
+        STT: row.STT || '-',
+        NGUON_DU_LIEU: 'XML3',
+        MA_MUC: row.MA_DICH_VU || '-',
+        MA_BAC_SI: row.MA_BAC_SI,
+        TEN_DICH_VU: row.TEN_DICH_VU || '-',
+        NGAY_VAO: xml1 ? formatDateDisplay(xml1.NGAY_VAO) : '-',
+        NGAY_RA: ngayRaFmt,
+        NGAY_YL: row.NGAY_YL.formatted,
+        NGAY_TH_YL: formatDateDisplay(row.NGAY_TH_YL),
+        DONG_XML1: xml1 ? String(xml1.excelRow) : '-',
+        DONG_XML2: '-',
+        DONG_XML3: String(row.excelRow),
+      };
+    });
+
+    const ngayRaSummary = Array.from(patientNgayRaMap.entries())
+      .map(([name, ra], idx) => `BN${idx + 1} (${name}): ${ra}`)
+      .join(' | ');
+
+    const drugNames = Array.from(
+      new Set(
+        items
+          .filter((x): x is { source: 'XML2'; row: Xml2Row; xml1?: Xml1Row } => x.source === 'XML2')
+          .map((x) => x.row.TEN_THUOC || x.row.MA_THUOC)
+          .filter(Boolean)
+      )
+    );
+    const serviceNames = Array.from(
+      new Set(
+        items
+          .filter((x): x is { source: 'XML3'; row: Xml3Row; xml1?: Xml1Row } => x.source === 'XML3')
+          .map((x) => x.row.TEN_DICH_VU)
+          .filter(Boolean)
+      )
+    );
+
+    const trungNhungGiParts: string[] = [];
+    if (drugNames.length > 0) {
+      trungNhungGiParts.push(`Thuốc (XML2): ${drugNames.join('; ')}`);
+    }
+    if (serviceNames.length > 0) {
+      trungNhungGiParts.push(`DVKT (XML3): ${serviceNames.join('; ')}`);
+    }
+    const trungNhungGi = trungNhungGiParts.join(' | ') || '-';
+
+    const choNao = groupMembers
+      .map((m) => {
+        const srcTag =
+          m.NGUON_DU_LIEU === 'XML2'
+            ? `XML2 dòng ${m.DONG_XML2}`
+            : `XML3 dòng ${m.DONG_XML3}`;
+        return `${srcTag} (${m.MA_KHOA} - ${m.HO_TEN !== '-' ? m.HO_TEN : m.MA_LK})`;
+      })
+      .join(' | ');
 
     const dongXml1All =
       Array.from(
         new Set(groupMembers.map((m) => m.DONG_XML1).filter((x) => x !== '-'))
       ).join(', ') || '-';
-    const dongXml3All = groupMembers.map((m) => m.DONG_XML3).join(', ');
-    const servicesList = Array.from(
-      new Set(items.map((x) => x.row.TEN_DICH_VU).filter(Boolean))
+    const dongXml2All =
+      Array.from(
+        new Set(
+          groupMembers
+            .map((m) => m.DONG_XML2 || '-')
+            .filter((x) => x !== '-')
+        )
+      ).join(', ') || '-';
+    const dongXml3All =
+      Array.from(
+        new Set(groupMembers.map((m) => m.DONG_XML3).filter((x) => x !== '-'))
+      ).join(', ') || '-';
+
+    const combinedItemsList = Array.from(
+      new Set([...drugNames, ...serviceNames])
     ).join('; ');
     const khoasList = Array.from(
       new Set(
@@ -1236,6 +1536,53 @@ export async function runBhytAudit(
           .filter(Boolean)
       )
     ).join(', ');
+    const maMucList = Array.from(
+      new Set(
+        items
+          .map((x) => (x.source === 'XML2' ? x.row.MA_THUOC : x.row.MA_DICH_VU))
+          .filter(Boolean)
+      )
+    ).join(', ');
+    const maMayList = Array.from(
+      new Set(
+        items
+          .filter((x): x is { source: 'XML3'; row: Xml3Row; xml1?: Xml1Row } => x.source === 'XML3')
+          .map((x) => x.row.MA_MAY)
+          .filter(Boolean)
+      )
+    ).join(', ');
+    const maMay3176List = Array.from(
+      new Set(
+        items
+          .filter((x): x is { source: 'XML3'; row: Xml3Row; xml1?: Xml1Row } => x.source === 'XML3')
+          .map((x) => x.row.MA_MAY_3176)
+          .filter(Boolean)
+      )
+    ).join(', ');
+    const performerList = Array.from(
+      new Set(
+        items
+          .filter((x): x is { source: 'XML3'; row: Xml3Row; xml1?: Xml1Row } => x.source === 'XML3')
+          .map((x) => x.row.NGUOI_THUC_HIEN)
+          .filter(Boolean)
+      )
+    ).join(', ');
+
+    const firstXml2 = items.find(
+      (x): x is { source: 'XML2'; row: Xml2Row; xml1?: Xml1Row } =>
+        x.source === 'XML2'
+    );
+    const firstXml3 = items.find(
+      (x): x is { source: 'XML3'; row: Xml3Row; xml1?: Xml1Row } =>
+        x.source === 'XML3'
+    );
+
+    const loaiLoiLabel =
+      hasXml2 && hasXml3
+        ? 'CẢNH BÁO – TRÙNG Y LỆNH BÁC SĨ (XML2 & XML3)'
+        : hasXml2
+          ? 'CẢNH BÁO – TRÙNG Y LỆNH THUỐC (XML2)'
+          : 'CẢNH BÁO – TRÙNG Y LỆNH BÁC SĨ KHÁC BỆNH NHÂN';
 
     pushIssue({
       category: 'TRUNG_Y_LENH',
@@ -1247,45 +1594,44 @@ export async function runBhytAudit(
       MA_LK: Array.from(maLkSet).join(', '),
       MA_KHOA: khoasList || '-',
       MA_GIUONG: '-',
-      TEN_DICH_VU: servicesList || '-',
-      MA_DICH_VU:
-        Array.from(
-          new Set(items.map((x) => x.row.MA_DICH_VU).filter(Boolean))
-        ).join(', ') || '-',
-      MA_MAY:
-        Array.from(
-          new Set(items.map((x) => x.row.MA_MAY).filter(Boolean))
-        ).join(', ') || '-',
-      MA_MAY_3176:
-        Array.from(
-          new Set(items.map((x) => x.row.MA_MAY_3176).filter(Boolean))
-        ).join(', ') || '-',
+      TEN_DICH_VU: combinedItemsList || '-',
+      MA_DICH_VU: maMucList || '-',
+      MA_MAY: maMayList || '-',
+      MA_MAY_3176: maMay3176List || '-',
       MA_BAC_SI: first.row.MA_BAC_SI,
-      NGUOI_THUC_HIEN:
-        Array.from(
-          new Set(items.map((x) => x.row.NGUOI_THUC_HIEN).filter(Boolean))
-        ).join(', ') || '-',
+      NGUOI_THUC_HIEN: performerList || '-',
       TEN_VAT_TU: '-',
       NGAY_VAO: '-',
       NGAY_YL: first.row.NGAY_YL.formatted,
       NGAY_TH_YL: '-',
       NGAY_KQ: '-',
-      NGAY_RA: '-',
-      LOAI_LOI: 'CẢNH BÁO – TRÙNG Y LỆNH BÁC SĨ KHÁC BỆNH NHÂN',
-      NOI_DUNG_LOI: `Bác sĩ "${first.row.MA_BAC_SI}" ra y lệnh cùng thời điểm ${first.row.NGAY_YL.formatted} cho ${distinctPatients.size} bệnh nhân khác nhau (đã loại trừ dịch vụ Giường và Khí dung).`,
-      GIA_TRI_THUC_TE: `MA_BAC_SI: ${first.row.MA_BAC_SI} | NGAY_YL: ${first.row.NGAY_YL.formatted} | ${distinctPatients.size} bệnh nhân`,
+      NGAY_RA: ngayRaSummary || '-',
+      LOAI_LOI: loaiLoiLabel,
+      NOI_DUNG_LOI: `Bác sĩ "${first.row.MA_BAC_SI}" ra y lệnh cùng thời điểm ${first.row.NGAY_YL.formatted} cho ${distinctPatients.size} bệnh nhân khác nhau [${sourceSummary}]. Trùng: ${trungNhungGi}. Vị trí: ${choNao}.`,
+      GIA_TRI_THUC_TE: `MA_BAC_SI: ${first.row.MA_BAC_SI} | NGAY_YL: ${first.row.NGAY_YL.formatted} | ${distinctPatients.size} BN | Nguồn: ${sourceSummary}`,
       DIEU_KIEN_KIEM_TRA:
-        'Cùng MA_BAC_SI và cùng NGAY_YL không thể chỉ định cho >= 2 bệnh nhân khác nhau (trừ Giường, Khí dung)',
+        'Cùng MA_BAC_SI và cùng NGAY_YL trên XML2 (Thuốc) và/hoặc XML3 (DVKT) không thể chỉ định cho >= 2 bệnh nhân khác nhau (trừ Giường, Khí dung)',
       DONG_XML1: dongXml1All,
+      DONG_XML2: dongXml2All,
       DONG_XML3: dongXml3All,
-      sourceRecordKey: `xml3:${first.row.excelRow}`,
+      NGUON_DU_LIEU: sourceSummary,
+      TRUNG_NHUNG_GI: trungNhungGi,
+      CHO_NAO: choNao,
+      sourceRecordKey:
+        first.source === 'XML2'
+          ? `xml2:${first.row.excelRow}`
+          : `xml3:${first.row.excelRow}`,
       xml1Raw: first.xml1?.raw,
-      xml3Raw: first.row.raw,
+      xml2Raw: firstXml2?.row.raw,
+      xml3Raw: firstXml3?.row.raw,
       groupMembers,
     });
 
-    items.forEach(({ row }) =>
-      markRecordSeverity(`xml3:${row.excelRow}`, 'NHOM_2_CANH_BAO')
+    items.forEach(({ source, row }) =>
+      markRecordSeverity(
+        `${source === 'XML2' ? 'xml2' : 'xml3'}:${row.excelRow}`,
+        'NHOM_2_CANH_BAO'
+      )
     );
   }
 
@@ -1317,19 +1663,36 @@ export async function runBhytAudit(
     if (distinctPatients.size < 2) continue;
 
     const first = items[0];
-    const groupMembers: GroupPatientDetail[] = items.map(({ row, xml1 }) => ({
-      HO_TEN: xml1?.HO_TEN || '-',
-      MA_BN: xml1?.MA_BN || '-',
-      MA_LK: row.MA_LK || '-',
-      MA_KHOA: row.MA_KHOA || xml1?.MA_KHOA || '-',
-      STT: row.STT || '-',
-      NGUOI_THUC_HIEN: row.NGUOI_THUC_HIEN,
-      TEN_DICH_VU: row.TEN_DICH_VU || '-',
-      NGAY_YL: formatDateDisplay(row.NGAY_YL),
-      NGAY_TH_YL: row.NGAY_TH_YL.formatted,
-      DONG_XML1: xml1 ? String(xml1.excelRow) : '-',
-      DONG_XML3: String(row.excelRow),
-    }));
+    const patientNgayRaMap = new Map<string, string>();
+    const groupMembers: GroupPatientDetail[] = items.map(({ row, xml1 }) => {
+      const patientLabel = xml1?.HO_TEN || row.MA_LK || '-';
+      const ngayRaFmt = xml1
+        ? formatDateDisplay(xml1.NGAY_RA)
+        : '(Chưa khớp XML1)';
+      if (!patientNgayRaMap.has(patientLabel)) {
+        patientNgayRaMap.set(patientLabel, ngayRaFmt);
+      }
+      return {
+        HO_TEN: xml1?.HO_TEN || '-',
+        MA_BN: xml1?.MA_BN || '-',
+        MA_LK: row.MA_LK || '-',
+        MA_KHOA: row.MA_KHOA || xml1?.MA_KHOA || '-',
+        STT: row.STT || '-',
+        NGUON_DU_LIEU: 'XML3',
+        NGUOI_THUC_HIEN: row.NGUOI_THUC_HIEN,
+        TEN_DICH_VU: row.TEN_DICH_VU || '-',
+        NGAY_VAO: xml1 ? formatDateDisplay(xml1.NGAY_VAO) : '-',
+        NGAY_RA: ngayRaFmt,
+        NGAY_YL: formatDateDisplay(row.NGAY_YL),
+        NGAY_TH_YL: row.NGAY_TH_YL.formatted,
+        DONG_XML1: xml1 ? String(xml1.excelRow) : '-',
+        DONG_XML3: String(row.excelRow),
+      };
+    });
+
+    const ngayRaSummary = Array.from(patientNgayRaMap.entries())
+      .map(([name, ra], idx) => `BN${idx + 1} (${name}): ${ra}`)
+      .join(' | ');
 
     const dongXml1All =
       Array.from(
@@ -1380,7 +1743,7 @@ export async function runBhytAudit(
       NGAY_YL: '-',
       NGAY_TH_YL: first.row.NGAY_TH_YL.formatted,
       NGAY_KQ: '-',
-      NGAY_RA: '-',
+      NGAY_RA: ngayRaSummary || '-',
       LOAI_LOI: 'CẢNH BÁO – TRÙNG THỜI ĐIỂM NGƯỜI THỰC HIỆN',
       NOI_DUNG_LOI: `Người thực hiện "${first.row.NGUOI_THUC_HIEN}" được ghi nhận thực hiện cùng thời điểm ${first.row.NGAY_TH_YL.formatted} cho ${distinctPatients.size} bệnh nhân khác nhau (đã loại trừ dịch vụ Giường).`,
       GIA_TRI_THUC_TE: `NGUOI_THUC_HIEN: ${first.row.NGUOI_THUC_HIEN} | NGAY_TH_YL: ${first.row.NGAY_TH_YL.formatted} | ${distinctPatients.size} bệnh nhân`,
@@ -1388,7 +1751,9 @@ export async function runBhytAudit(
         'Cùng NGUOI_THUC_HIEN và cùng NGAY_TH_YL không thể thực hiện cho >= 2 bệnh nhân khác nhau (trừ Giường)',
       DONG_XML1: dongXml1All,
       DONG_XML3: dongXml3All,
+      NGUON_DU_LIEU: 'XML3 (DVKT)',
       sourceRecordKey: `xml3:${first.row.excelRow}`,
+      xml1Raw: first.xml1?.raw,
       xml3Raw: first.row.raw,
       groupMembers,
     });
@@ -1611,6 +1976,7 @@ export async function runBhytAudit(
     summary: {
       totalPatients: uniquePatientIds.size || xml1ByMaLk.size,
       totalXml1Rows: xml1Rows.length,
+      totalXml2Rows: xml2Rows.length,
       totalXml3Rows: xml3Rows.length,
       totalServiceRecords: xml3Rows.length,
       totalConfirmedErrors,

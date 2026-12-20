@@ -1,6 +1,6 @@
 import { parseBhytDateTime } from './dateUtils';
 import { DEFAULT_AUDIT_CONFIG, runBhytAudit } from './auditEngine';
-import { AuditConfig, AuditReport, Xml1Row, Xml3Row } from '../types/bhyt';
+import { AuditConfig, AuditReport, Xml1Row, Xml2Row, Xml3Row } from '../types/bhyt';
 
 export interface TestCaseResult {
   index: number;
@@ -94,6 +94,45 @@ function makeXml3(
   };
 }
 
+function makeXml2(
+  excelRow: number,
+  overrides: Partial<{
+    MA_LK: string;
+    STT: string;
+    MA_THUOC: string;
+    TEN_THUOC: string;
+    MA_KHOA: string;
+    MA_BAC_SI: string;
+    NGAY_YL: unknown;
+    NGAY_TH_YL: unknown;
+  }>
+): Xml2Row {
+  const ylRaw =
+    overrides.NGAY_YL !== undefined ? overrides.NGAY_YL : '05/11/2026 09:00:00';
+  const thRaw =
+    overrides.NGAY_TH_YL !== undefined
+      ? overrides.NGAY_TH_YL
+      : '05/11/2026 09:15:00';
+  return {
+    excelRow,
+    MA_LK: overrides.MA_LK ?? 'LK01',
+    STT: overrides.STT ?? String(excelRow - 1),
+    MA_THUOC: overrides.MA_THUOC ?? 'TH01',
+    TEN_THUOC: overrides.TEN_THUOC ?? 'Paracetamol 500mg',
+    MA_KHOA: overrides.MA_KHOA ?? 'K01',
+    MA_BAC_SI: overrides.MA_BAC_SI ?? 'BS01',
+    NGAY_YL_RAW: ylRaw,
+    NGAY_TH_YL_RAW: thRaw,
+    HAM_LUONG: '500mg',
+    DUONG_DUNG: 'Uống',
+    SO_LUONG: '1',
+    DON_VI_TINH: 'Viên',
+    NGAY_YL: parseBhytDateTime(ylRaw),
+    NGAY_TH_YL: parseBhytDateTime(thRaw),
+    raw: { ...overrides },
+  };
+}
+
 const TEST_CONFIG: AuditConfig = {
   ...DEFAULT_AUDIT_CONFIG,
 };
@@ -103,6 +142,7 @@ interface TestCaseDef {
   name: string;
   description: string;
   xml1: Xml1Row[];
+  xml2?: Xml2Row[];
   xml3: Xml3Row[];
   config?: AuditConfig;
   expected: string;
@@ -850,20 +890,22 @@ export async function runAll25TestCases(): Promise<TestCaseResult[]> {
     },
     {
       index: 26,
-      name: 'Lọc TEN_VAT_TU chứa Găng tay / Khẩu trang',
+      name: 'Lọc TEN_VAT_TU chứa Găng tay / Khẩu trang (bỏ qua Bơm tiêm, Kim tiêm)',
       description:
-        'Cột TEN_VAT_TU có Găng tay hoặc Khẩu trang thì báo sai trong Thiếu dữ liệu; vật tư khác (Kim luồn) thì hợp lệ.',
+        'Cột TEN_VAT_TU có Găng tay hoặc Khẩu trang thì báo sai trong Thiếu dữ liệu; Bơm tiêm, Kim tiêm và Kim luồn được bỏ qua (hợp lệ).',
       xml1: [makeXml1(2, {})],
       xml3: [
         makeXml3(2, { TEN_DICH_VU: 'Thay băng', TEN_VAT_TU: 'Găng tay y tế' }),
         makeXml3(3, { TEN_DICH_VU: 'Chăm sóc', TEN_VAT_TU: 'Khẩu trang phẫu thuật' }),
         makeXml3(4, { TEN_DICH_VU: 'Truyền dịch', TEN_VAT_TU: 'Kim luồn tĩnh mạch' }),
+        makeXml3(5, { TEN_DICH_VU: 'Tiêm thuốc', TEN_VAT_TU: 'Bơm tiêm 5ml' }),
+        makeXml3(6, { TEN_DICH_VU: 'Tiêm bắp', TEN_VAT_TU: 'Kim tiêm vô trùng' }),
       ],
-      expected: 'THIEU_DU_LIEU=2 (bắt găng tay & khẩu trang), Hợp lệ=1',
+      expected: 'THIEU_DU_LIEU=2 (bắt găng tay & khẩu trang), Hợp lệ=3 (bỏ qua bơm/kim tiêm)',
       verify: (r) => ({
         passed:
           r.summary.categoryCounts.THIEU_DU_LIEU === 2 &&
-          r.summary.totalValidRecords === 1,
+          r.summary.totalValidRecords === 3,
         actual: `THIEU_DU_LIEU=${r.summary.categoryCounts.THIEU_DU_LIEU}, Hợp lệ=${r.summary.totalValidRecords}`,
       }),
     },
@@ -896,6 +938,120 @@ export async function runAll25TestCases(): Promise<TestCaseResult[]> {
         actual: `LOI_MA_MAY=${r.summary.categoryCounts.LOI_MA_MAY}`,
       }),
     },
+    {
+      index: 28,
+      name: 'Trùng y lệnh thuốc XML2 vs XML2 (kèm NGAY_RA, trùng gì, chỗ nào)',
+      description:
+        'Cùng MA_BAC_SI + NGAY_YL trên XML2 cho 2 bệnh nhân khác nhau -> Báo TRUNG_Y_LENH chỉ rõ tên thuốc, vị trí XML2 và NGAY_RA từng BN.',
+      xml1: [
+        makeXml1(2, {
+          MA_LK: 'LK01',
+          HO_TEN: 'NGUYỄN VĂN A',
+          NGAY_VAO: '01/11/2026 08:00:00',
+          NGAY_RA: '05/11/2026 14:30:00',
+        }),
+        makeXml1(3, {
+          MA_LK: 'LK02',
+          HO_TEN: 'TRẦN THỊ B',
+          NGAY_VAO: '02/11/2026 08:00:00',
+          NGAY_RA: '06/11/2026 16:00:00',
+        }),
+      ],
+      xml2: [
+        makeXml2(5, {
+          MA_LK: 'LK01',
+          MA_BAC_SI: 'BS_NOI_01',
+          TEN_THUOC: 'Paracetamol 500mg',
+          NGAY_YL: '04/11/2026 08:00:00',
+        }),
+        makeXml2(9, {
+          MA_LK: 'LK02',
+          MA_BAC_SI: 'BS_NOI_01',
+          TEN_THUOC: 'Amoxicillin 500mg',
+          NGAY_YL: '04/11/2026 08:00:00',
+        }),
+      ],
+      xml3: [],
+      expected: 'TRUNG_Y_LENH=1, có đủ NGAY_RA, tên thuốc, XML2 dòng 5 & 9',
+      verify: (r) => {
+        const dup = r.issues.find((i) => i.category === 'TRUNG_Y_LENH');
+        const ok = Boolean(
+          dup &&
+            r.summary.categoryCounts.TRUNG_Y_LENH === 1 &&
+            dup.NGAY_RA.includes('05/11/2026 14:30:00') &&
+            dup.NGAY_RA.includes('06/11/2026 16:00:00') &&
+            dup.TRUNG_NHUNG_GI?.includes('Paracetamol 500mg') &&
+            dup.TRUNG_NHUNG_GI?.includes('Amoxicillin 500mg') &&
+            dup.CHO_NAO?.includes('XML2 dòng 5') &&
+            dup.CHO_NAO?.includes('XML2 dòng 9')
+        );
+        return {
+          passed: ok,
+          actual: dup
+            ? `TRUNG_Y_LENH=${r.summary.categoryCounts.TRUNG_Y_LENH}, DONG_XML2=${dup.DONG_XML2}, NGAY_RA=${dup.NGAY_RA}`
+            : 'Không phát hiện TRUNG_Y_LENH',
+        };
+      },
+    },
+    {
+      index: 29,
+      name: 'Trùng y lệnh chéo XML2 (Thuốc) và XML3 (DVKT)',
+      description:
+        'Cùng MA_BAC_SI + NGAY_YL giữa 1 dòng thuốc XML2 (BN A) và 1 dòng DVKT XML3 (BN B) -> Báo trùng chéo XML2 + XML3 kèm NGAY_RA.',
+      xml1: [
+        makeXml1(2, {
+          MA_LK: 'LK01',
+          HO_TEN: 'LÊ VĂN C',
+          NGAY_VAO: '01/11/2026 08:00:00',
+          NGAY_RA: '07/11/2026 10:00:00',
+        }),
+        makeXml1(3, {
+          MA_LK: 'LK02',
+          HO_TEN: 'PHẠM THỊ D',
+          NGAY_VAO: '01/11/2026 08:00:00',
+          NGAY_RA: '08/11/2026 11:30:00',
+        }),
+      ],
+      xml2: [
+        makeXml2(4, {
+          MA_LK: 'LK01',
+          MA_BAC_SI: 'BS_CHUNG',
+          TEN_THUOC: 'Ceftriaxone 1g',
+          NGAY_YL: '03/11/2026 09:30:00',
+        }),
+      ],
+      xml3: [
+        makeXml3(7, {
+          MA_LK: 'LK02',
+          MA_BAC_SI: 'BS_CHUNG',
+          TEN_DICH_VU: 'Khám nội tổng quát',
+          NGAY_YL: '03/11/2026 09:30:00',
+          NGAY_TH_YL: '03/11/2026 09:45:00',
+          NGAY_KQ: '03/11/2026 10:00:00',
+        }),
+      ],
+      expected: 'TRUNG_Y_LENH=1, nguồn XML2 + XML3, có đủ XML2 dòng 4 & XML3 dòng 7 và NGAY_RA',
+      verify: (r) => {
+        const dup = r.issues.find((i) => i.category === 'TRUNG_Y_LENH');
+        const ok = Boolean(
+          dup &&
+            r.summary.categoryCounts.TRUNG_Y_LENH === 1 &&
+            dup.NGUON_DU_LIEU?.includes('XML2 + XML3') &&
+            dup.NGAY_RA.includes('07/11/2026 10:00:00') &&
+            dup.NGAY_RA.includes('08/11/2026 11:30:00') &&
+            dup.TRUNG_NHUNG_GI?.includes('Ceftriaxone 1g') &&
+            dup.TRUNG_NHUNG_GI?.includes('Khám nội tổng quát') &&
+            dup.CHO_NAO?.includes('XML2 dòng 4') &&
+            dup.CHO_NAO?.includes('XML3 dòng 7')
+        );
+        return {
+          passed: ok,
+          actual: dup
+            ? `TRUNG_Y_LENH=${r.summary.categoryCounts.TRUNG_Y_LENH}, Nguồn=${dup.NGUON_DU_LIEU}, DONG_X2=${dup.DONG_XML2}, DONG_X3=${dup.DONG_XML3}`
+            : 'Không phát hiện TRUNG_Y_LENH',
+        };
+      },
+    },
   ];
 
   const results: TestCaseResult[] = [];
@@ -904,7 +1060,10 @@ export async function runAll25TestCases(): Promise<TestCaseResult[]> {
     const report = await runBhytAudit(
       tc.xml1,
       tc.xml3,
-      tc.config ?? TEST_CONFIG
+      tc.config ?? TEST_CONFIG,
+      undefined,
+      undefined,
+      tc.xml2 ?? []
     );
     const check = tc.verify(report);
     results.push({

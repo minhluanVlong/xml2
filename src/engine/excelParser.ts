@@ -4,6 +4,7 @@ import {
   MachineServiceRule,
   ParsedExcelDataset,
   Xml1Row,
+  Xml2Row,
   Xml3Row,
 } from '../types/bhyt';
 
@@ -15,6 +16,19 @@ const XML1_REQUIRED_COLS = [
   'NGAY_RA',
 ];
 const XML1_RECOMMENDED_COLS = ['MA_BN', 'NGAY_VAO_NOI_TRU', 'MA_CSKCB'];
+
+const XML2_REQUIRED_COLS = ['MA_LK', 'NGAY_YL', 'MA_BAC_SI'];
+const XML2_RECOMMENDED_COLS = [
+  'STT',
+  'MA_THUOC',
+  'TEN_THUOC',
+  'MA_KHOA',
+  'NGAY_TH_YL',
+  'HAM_LUONG',
+  'DUONG_DUNG',
+  'SO_LUONG',
+  'DON_VI_TINH',
+];
 
 const XML3_REQUIRED_COLS = [
   'MA_LK',
@@ -197,6 +211,83 @@ export function parseXml1Buffer(
         err instanceof Error
           ? err.message
           : 'Không thể đọc file XML1. Vui lòng kiểm tra định dạng .xlsx/.xls.',
+    };
+  }
+}
+
+export function parseXml2Buffer(
+  buffer: ArrayBuffer,
+  fileName: string,
+  fileSize: number
+): ParsedExcelDataset<Xml2Row> {
+  try {
+    const { sheetName, matrix } = openWorksheet(buffer);
+    const headerRow = matrix[0] || [];
+    const { columns, colMap } = buildColumnIndexMap(headerRow);
+
+    if (columns.length === 0) {
+      throw new Error('Dòng tiêu đề (dòng 1) của file XML2 đang bị trống.');
+    }
+
+    const missingRequiredColumns = XML2_REQUIRED_COLS.filter(
+      (col) => !colMap.has(col)
+    );
+    const missingRecommendedColumns = XML2_RECOMMENDED_COLS.filter(
+      (col) => !colMap.has(col)
+    );
+
+    const rows: Xml2Row[] = [];
+    for (let i = 1; i < matrix.length; i++) {
+      const row = matrix[i];
+      if (isCompletelyEmptyRow(row)) continue;
+
+      const ngayYlRaw = getCell(row, colMap, 'NGAY_YL');
+      const ngayThYlRaw = getCell(row, colMap, 'NGAY_TH_YL');
+
+      rows.push({
+        excelRow: i + 1,
+        MA_LK: cleanStr(getCell(row, colMap, 'MA_LK')),
+        STT: cleanStr(getCell(row, colMap, 'STT')),
+        MA_THUOC: cleanStr(getCell(row, colMap, 'MA_THUOC')),
+        TEN_THUOC: cleanStr(getCell(row, colMap, 'TEN_THUOC')),
+        MA_KHOA: cleanStr(getCell(row, colMap, 'MA_KHOA')),
+        MA_BAC_SI: cleanStr(getCell(row, colMap, 'MA_BAC_SI')),
+        NGAY_YL_RAW: ngayYlRaw,
+        NGAY_TH_YL_RAW: ngayThYlRaw,
+        HAM_LUONG: cleanStr(getCell(row, colMap, 'HAM_LUONG')),
+        DUONG_DUNG: cleanStr(getCell(row, colMap, 'DUONG_DUNG')),
+        SO_LUONG: cleanStr(getCell(row, colMap, 'SO_LUONG')),
+        DON_VI_TINH: cleanStr(getCell(row, colMap, 'DON_VI_TINH')),
+        NGAY_YL: parseBhytDateTime(ngayYlRaw),
+        NGAY_TH_YL: parseBhytDateTime(ngayThYlRaw),
+        raw: buildRawRecord(row, headerRow),
+      });
+    }
+
+    return {
+      fileName,
+      fileSize,
+      sheetName,
+      totalRows: rows.length,
+      columns,
+      missingRequiredColumns,
+      missingRecommendedColumns,
+      rows,
+    };
+  } catch (err) {
+    return {
+      fileName,
+      fileSize,
+      sheetName: '',
+      totalRows: 0,
+      columns: [],
+      missingRequiredColumns: XML2_REQUIRED_COLS,
+      missingRecommendedColumns: XML2_RECOMMENDED_COLS,
+      rows: [],
+      parseError:
+        err instanceof Error
+          ? err.message
+          : 'Không thể đọc file XML2. Vui lòng kiểm tra định dạng .xlsx/.xls.',
     };
   }
 }

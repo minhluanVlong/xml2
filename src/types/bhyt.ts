@@ -50,6 +50,25 @@ export interface Xml1Row {
   raw: Record<string, unknown>;
 }
 
+export interface Xml2Row {
+  excelRow: number;
+  MA_LK: string;
+  STT: string;
+  MA_THUOC: string;
+  TEN_THUOC: string;
+  MA_KHOA: string;
+  MA_BAC_SI: string;
+  NGAY_YL_RAW: unknown;
+  NGAY_TH_YL_RAW: unknown;
+  HAM_LUONG: string;
+  DUONG_DUNG: string;
+  SO_LUONG: string;
+  DON_VI_TINH: string;
+  NGAY_YL: ParsedDateResult;
+  NGAY_TH_YL: ParsedDateResult;
+  raw: Record<string, unknown>;
+}
+
 export interface Xml3Row {
   excelRow: number;
   MA_LK: string;
@@ -109,6 +128,8 @@ export interface GroupPatientDetail {
   MA_LK: string;
   MA_KHOA: string;
   STT: string;
+  NGUON_DU_LIEU?: 'XML1' | 'XML2' | 'XML3';
+  MA_MUC?: string;
   MA_BAC_SI?: string;
   NGUOI_THUC_HIEN?: string;
   TEN_DICH_VU?: string;
@@ -117,6 +138,7 @@ export interface GroupPatientDetail {
   NGAY_YL?: string;
   NGAY_TH_YL?: string;
   DONG_XML1: string;
+  DONG_XML2?: string;
   DONG_XML3: string;
 }
 
@@ -147,10 +169,15 @@ export interface AuditIssue {
   DIEU_KIEN_KIEM_TRA: string;
   MUC_DO: string;
   DONG_XML1: string;
+  DONG_XML2?: string;
   DONG_XML3: string;
+  NGUON_DU_LIEU?: string;
+  TRUNG_NHUNG_GI?: string;
+  CHO_NAO?: string;
   // Extra metadata for rich detail modal & group tracing
   sourceRecordKey: string;
   xml1Raw?: Record<string, unknown>;
+  xml2Raw?: Record<string, unknown>;
   xml3Raw?: Record<string, unknown>;
   groupMembers?: GroupPatientDetail[];
   overlapInfo?: string;
@@ -161,6 +188,7 @@ export interface AuditIssue {
 export interface AuditSummary {
   totalPatients: number;
   totalXml1Rows: number;
+  totalXml2Rows: number;
   totalXml3Rows: number;
   totalServiceRecords: number;
   // Event counts (number of findings)

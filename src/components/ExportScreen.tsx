@@ -7,6 +7,7 @@ interface ExportScreenProps {
   report: AuditReport | null;
   config: AuditConfig;
   xml1FileName?: string;
+  xml2FileName?: string;
   xml3FileName?: string;
   onNavigateUpload: () => void;
 }
@@ -15,6 +16,7 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
   report,
   config,
   xml1FileName,
+  xml2FileName,
   xml3FileName,
   onNavigateUpload,
 }) => {
@@ -33,7 +35,7 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
         </p>
         <button
           onClick={onNavigateUpload}
-          className="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg cursor-pointer"
+          className="inline-flex items-center px-5 py-2.5 bg-sky-700 hover:bg-sky-800 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
         >
           Đi tới màn hình Tải dữ liệu
         </button>
@@ -45,8 +47,8 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
     {
       index: 1,
       sheet: 'TONG_HOP',
-      desc: 'Tổng hợp thống kê người bệnh, số dòng XML1/XML3, phân loại 4 nhóm mức độ và từng nhóm lỗi',
-      count: 16,
+      desc: 'Tổng hợp thống kê người bệnh, số dòng XML1/XML2/XML3, phân loại 4 nhóm mức độ và từng nhóm lỗi',
+      count: 17,
     },
     {
       index: 2,
@@ -69,7 +71,7 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
     {
       index: 5,
       sheet: 'TRUNG_Y_LENH',
-      desc: 'Cùng MA_BAC_SI và NGAY_YL cho từ 2 bệnh nhân khác nhau (loại trừ Giường và Khí dung)',
+      desc: 'Cùng MA_BAC_SI và NGAY_YL trên XML2 (Thuốc) và/hoặc XML3 (DVKT) cho >= 2 bệnh nhân (kèm NGAY_RA, trùng gì, chỗ nào)',
       count: report.summary.categoryCounts.TRUNG_Y_LENH,
     },
     {
@@ -93,7 +95,7 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
     {
       index: 9,
       sheet: 'THIEU_DU_LIEU',
-      desc: 'Thiếu trường bắt buộc, sai định dạng ngày giờ hoặc TEN_VAT_TU chứa Găng tay / Khẩu trang',
+      desc: 'Thiếu trường bắt buộc, sai định dạng ngày giờ hoặc TEN_VAT_TU chứa Găng tay / Khẩu trang (bỏ qua Bơm tiêm, Kim tiêm)',
       count: report.summary.categoryCounts.THIEU_DU_LIEU,
     },
     {
@@ -115,7 +117,8 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
         report,
         config,
         xml1FileName,
-        xml3FileName
+        xml3FileName,
+        xml2FileName
       );
       setExportDone(true);
     } catch (err) {
@@ -137,13 +140,13 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
             Xuất báo cáo kiểm tra chi tiết ra Excel (.xlsx)
           </h2>
           <p className="text-xs text-slate-500">
-            File xuất gồm 10 sheet chuẩn hóa, có tiêu đề, cố định dòng tiêu đề, bộ lọc AutoFilter, tự động giãn độ rộng cột, STT, tô màu phân biệt mức độ lỗi và giữ nguyên số dòng Excel gốc XML1/XML3. Không thay đổi dữ liệu đầu vào.
+            File xuất gồm 10 sheet chuẩn hóa, ưu tiên hiển thị <strong className="text-slate-700">HO_TEN</strong> và <strong className="text-slate-700">NGAY_RA</strong> ngay đầu mỗi sheet, cố định dòng tiêu đề, bộ lọc AutoFilter, tự động giãn độ rộng cột, tô màu mức độ lỗi và giữ nguyên số dòng Excel gốc XML1/XML2/XML3. Không thay đổi dữ liệu đầu vào.
           </p>
         </div>
         <button
           onClick={handleExport}
           disabled={isExporting}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-400 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-700 hover:bg-sky-800 disabled:bg-slate-400 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
         >
           <Download className="w-4 h-4" />
           <span>{isExporting ? 'Đang tạo file Excel...' : 'Xuất báo cáo Excel'}</span>
@@ -190,7 +193,7 @@ export const ExportScreen: React.FC<ExportScreenProps> = ({
                   <td className="py-3 px-4 text-center font-mono-tabular text-slate-500">
                     {s.index}
                   </td>
-                  <td className="py-3 px-4 font-mono-tabular font-semibold text-blue-700 flex items-center gap-2">
+                  <td className="py-3 px-4 font-mono-tabular font-semibold text-sky-800 flex items-center gap-2">
                     <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
                     <span>{s.sheet}</span>
                   </td>

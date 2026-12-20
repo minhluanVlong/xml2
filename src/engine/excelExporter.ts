@@ -11,11 +11,18 @@ import { CATEGORY_LABELS } from './auditEngine';
 
 const REPORT_COLUMNS = [
   { header: 'STT', key: 'STT', width: 7 },
-  { header: 'HO_TEN', key: 'HO_TEN', width: 26 },
-  { header: 'MA_BN', key: 'MA_BN', width: 15 },
+  { header: 'MUC_DO', key: 'MUC_DO', width: 22 },
+  { header: 'HO_TEN', key: 'HO_TEN', width: 28 },
+  { header: 'NGAY_RA', key: 'NGAY_RA', width: 34 },
+  { header: 'NGUON_DU_LIEU', key: 'NGUON_DU_LIEU', width: 22 },
   { header: 'MA_LK', key: 'MA_LK', width: 18 },
+  { header: 'MA_BN', key: 'MA_BN', width: 15 },
   { header: 'MA_KHOA', key: 'MA_KHOA', width: 14 },
   { header: 'MA_GIUONG', key: 'MA_GIUONG', width: 14 },
+  { header: 'LOAI_LOI', key: 'LOAI_LOI', width: 30 },
+  { header: 'NOI_DUNG_LOI', key: 'NOI_DUNG_LOI', width: 48 },
+  { header: 'TRUNG_NHUNG_GI', key: 'TRUNG_NHUNG_GI', width: 38 },
+  { header: 'CHO_NAO', key: 'CHO_NAO', width: 42 },
   { header: 'TEN_DICH_VU', key: 'TEN_DICH_VU', width: 34 },
   { header: 'MA_DICH_VU', key: 'MA_DICH_VU', width: 16 },
   { header: 'MA_MAY', key: 'MA_MAY', width: 16 },
@@ -27,15 +34,15 @@ const REPORT_COLUMNS = [
   { header: 'NGAY_YL', key: 'NGAY_YL', width: 20 },
   { header: 'NGAY_TH_YL', key: 'NGAY_TH_YL', width: 20 },
   { header: 'NGAY_KQ', key: 'NGAY_KQ', width: 20 },
-  { header: 'NGAY_RA', key: 'NGAY_RA', width: 20 },
-  { header: 'LOAI_LOI', key: 'LOAI_LOI', width: 30 },
-  { header: 'NOI_DUNG_LOI', key: 'NOI_DUNG_LOI', width: 48 },
   { header: 'GIA_TRI_THUC_TE', key: 'GIA_TRI_THUC_TE', width: 36 },
   { header: 'DIEU_KIEN_KIEM_TRA', key: 'DIEU_KIEN_KIEM_TRA', width: 34 },
-  { header: 'MUC_DO', key: 'MUC_DO', width: 22 },
   { header: 'DONG_XML1', key: 'DONG_XML1', width: 14 },
+  { header: 'DONG_XML2', key: 'DONG_XML2', width: 14 },
   { header: 'DONG_XML3', key: 'DONG_XML3', width: 16 },
 ];
+
+const LOAI_LOI_COL_IDX = REPORT_COLUMNS.findIndex((c) => c.key === 'LOAI_LOI');
+const MUC_DO_COL_IDX = REPORT_COLUMNS.findIndex((c) => c.key === 'MUC_DO');
 
 function getSeverityStyle(severity: SeverityGroup): {
   fill: string;
@@ -123,17 +130,32 @@ function populateIssueSheet(
     const groupDetailSuffix =
       iss.groupMembers && iss.groupMembers.length > 0
         ? ` [Nhóm gồm ${iss.groupMembers.length} dòng: ${iss.groupMembers
-            .map((m) => `${m.HO_TEN} (${m.MA_LK} - XML3:${m.DONG_XML3})`)
+            .map((m) => {
+              const srcLoc =
+                m.NGUON_DU_LIEU === 'XML2'
+                  ? `XML2:${m.DONG_XML2 || '-'}`
+                  : `XML3:${m.DONG_XML3}`;
+              const raPart = m.NGAY_RA ? ` - NGAY_RA:${m.NGAY_RA}` : '';
+              const itemPart = m.TEN_DICH_VU ? ` - ${m.TEN_DICH_VU}` : '';
+              return `${m.HO_TEN} (${m.MA_LK} - ${srcLoc}${itemPart}${raPart})`;
+            })
             .join('; ')}]`
         : '';
 
     const values: (string | number)[] = [
       idx + 1,
+      iss.MUC_DO,
       iss.HO_TEN,
-      iss.MA_BN,
+      iss.NGAY_RA,
+      iss.NGUON_DU_LIEU || 'XML3 (DVKT)',
       iss.MA_LK,
+      iss.MA_BN,
       iss.MA_KHOA,
       iss.MA_GIUONG,
+      iss.LOAI_LOI,
+      `${iss.NOI_DUNG_LOI}${groupDetailSuffix}`,
+      iss.TRUNG_NHUNG_GI || '-',
+      iss.CHO_NAO || '-',
       iss.TEN_DICH_VU,
       iss.MA_DICH_VU,
       iss.MA_MAY,
@@ -145,13 +167,10 @@ function populateIssueSheet(
       iss.NGAY_YL,
       iss.NGAY_TH_YL,
       iss.NGAY_KQ,
-      iss.NGAY_RA,
-      iss.LOAI_LOI,
-      `${iss.NOI_DUNG_LOI}${groupDetailSuffix}`,
       iss.GIA_TRI_THUC_TE,
       iss.DIEU_KIEN_KIEM_TRA,
-      iss.MUC_DO,
       iss.DONG_XML1,
+      iss.DONG_XML2 || '-',
       iss.DONG_XML3,
     ];
 
@@ -172,7 +191,7 @@ function populateIssueSheet(
       };
 
       // Highlight severity cell and error type cell
-      if (colIdx === 22 || colIdx === 18) {
+      if (colIdx === MUC_DO_COL_IDX || colIdx === LOAI_LOI_COL_IDX) {
         cell.fill = {
           type: 'pattern',
           pattern: 'solid',
@@ -181,7 +200,7 @@ function populateIssueSheet(
         cell.font = {
           name: 'Calibri',
           size: 10,
-          bold: colIdx === 22,
+          bold: colIdx === MUC_DO_COL_IDX,
           color: { argb: sevStyle.fontColor },
         };
       }
@@ -203,7 +222,8 @@ export async function exportAuditReportToExcel(
   report: AuditReport,
   config: AuditConfig,
   xml1FileName?: string,
-  xml3FileName?: string
+  xml3FileName?: string,
+  xml2FileName?: string
 ): Promise<void> {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Hệ Thống Kiểm Tra Dữ Liệu XML BHYT';
@@ -215,7 +235,7 @@ export async function exportAuditReportToExcel(
   });
   summaryWs.mergeCells('A1:D1');
   const sTitle = summaryWs.getCell('A1');
-  sTitle.value = 'BÁO CÁO TỔNG HỢP KIỂM TRA DỮ LIỆU XML1 & XML3 BHYT';
+  sTitle.value = 'BÁO CÁO TỔNG HỢP KIỂM TRA DỮ LIỆU XML1, XML2 & XML3 BHYT';
   sTitle.font = { name: 'Calibri', size: 15, bold: true, color: { argb: 'FF1E3A8A' } };
   sTitle.fill = {
     type: 'pattern',
@@ -225,7 +245,7 @@ export async function exportAuditReportToExcel(
   summaryWs.getRow(1).height = 30;
 
   summaryWs.mergeCells('A2:D2');
-  summaryWs.getCell('A2').value = `File XML1: ${xml1FileName || '-'} | File XML3: ${xml3FileName || '-'} | Thời điểm kiểm tra: ${report.summary.auditedAt}`;
+  summaryWs.getCell('A2').value = `XML1: ${xml1FileName || '-'} | XML2: ${xml2FileName || 'Không tải'} | XML3: ${xml3FileName || '-'} | Kiểm tra lúc: ${report.summary.auditedAt}`;
   summaryWs.getCell('A2').font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF475569' } };
 
   const headers = ['STT', 'CHỈ TIÊU THỐNG KÊ', 'SỐ LƯỢNG', 'GHI CHÚ NGHIỆP VỤ'];
@@ -242,20 +262,21 @@ export async function exportAuditReportToExcel(
   const summaryRows: Array<[number, string, number, string, string?]> = [
     [1, 'Tổng số người bệnh (MA_BN / MA_LK duy nhất XML1)', report.summary.totalPatients, 'Đếm theo hồ sơ XML1'],
     [2, 'Tổng số dòng XML1', report.summary.totalXml1Rows, 'Không tính dòng tiêu đề'],
-    [3, 'Tổng số dòng XML3 (Lượt dịch vụ)', report.summary.totalXml3Rows, 'Giữ nguyên từng dòng dịch vụ để truy xuất'],
-    [4, 'Tổng số lượt lỗi xác định (Nhóm 1)', report.summary.totalConfirmedErrors, `Trên ${report.summary.uniqueConfirmedErrorRecords.toLocaleString('vi-VN')} bản ghi duy nhất`, 'FFFEE2E2'],
-    [5, 'Tổng số lượt cảnh báo (Nhóm 2)', report.summary.totalWarnings, `Trên ${report.summary.uniqueWarningRecords.toLocaleString('vi-VN')} bản ghi duy nhất`, 'FFFEF3C7'],
-    [6, 'Tổng số lượt thiếu dữ liệu / sai định dạng (Nhóm 3)', report.summary.totalMissingData, `Trên ${report.summary.uniqueMissingDataRecords.toLocaleString('vi-VN')} bản ghi duy nhất`, 'FFF1F5F9'],
-    [7, 'Tổng số dòng dịch vụ XML3 hợp lệ hoàn toàn (Nhóm 4)', report.summary.totalValidRecords, 'Không vi phạm lỗi, cảnh báo hay thiếu dữ liệu', 'FFDCFCE7'],
-    [8, 'Chi tiết: Lỗi mã máy (LOI_MA_MAY)', report.summary.categoryCounts.LOI_MA_MAY, `Số dịch vụ trong danh mục cấu hình: ${config.machineRules.length}`],
-    [9, 'Chi tiết: Lỗi trình tự thời gian (LOI_THOI_GIAN)', report.summary.categoryCounts.LOI_THOI_GIAN, 'Kiểm tra đủ 10 cặp thời gian'],
-    [10, 'Chi tiết: Nghi ngờ trùng y lệnh (TRUNG_Y_LENH)', report.summary.categoryCounts.TRUNG_Y_LENH, 'Cùng MA_BAC_SI + NGAY_YL cho >= 2 bệnh nhân (trừ Giường, Khí dung)'],
-    [11, 'Chi tiết: Trùng thời điểm thực hiện (TRUNG_THOI_DIEM)', report.summary.categoryCounts.TRUNG_THOI_DIEM, 'Cùng NGUOI_THUC_HIEN + NGAY_TH_YL cho >= 2 bệnh nhân (trừ Giường)'],
-    [12, 'Chi tiết: Nghi ngờ trùng giường (TRUNG_GIUONG)', report.summary.categoryCounts.TRUNG_GIUONG, 'Cùng MA_KHOA + MA_GIUONG có giao nhau thời gian nằm viện'],
-    [13, `Chi tiết: Giờ rời giường nội khoa đến lúc ra viện vượt quá ${config.maxResultToDischargeHours} giờ`, report.summary.categoryCounts.VUOT_4_GIO, 'Chỉ so sánh NGAY_KQ dịch vụ "Giường nội khoa" ngày xuất viện với NGAY_RA'],
-    [14, 'Chi tiết: Thiếu dữ liệu / Lỗi TEN_VAT_TU (Găng tay, Khẩu trang)', report.summary.categoryCounts.THIEU_DU_LIEU, 'Thiếu trường bắt buộc, sai định dạng hoặc TEN_VAT_TU chứa Găng tay/Khẩu trang'],
-    [15, 'Chi tiết: Bất thường liên kết XML1 - XML3', report.summary.categoryCounts.BAT_THUONG_LIEN_KET, 'Thiếu MA_LK hoặc XML1 trùng MA_LK'],
-    [16, 'Chi tiết: Các trường hợp cần xác minh', report.summary.categoryCounts.CAN_XAC_MINH, 'Khác biệt MA_KHOA, bàn giao giường, trùng MA_LK'],
+    [3, 'Tổng số dòng XML2 (Thuốc)', report.summary.totalXml2Rows, 'Đối chiếu trùng y lệnh (MA_BAC_SI + NGAY_YL) với XML1/XML3'],
+    [4, 'Tổng số dòng XML3 (Lượt dịch vụ)', report.summary.totalXml3Rows, 'Giữ nguyên từng dòng dịch vụ để truy xuất'],
+    [5, 'Tổng số lượt lỗi xác định (Nhóm 1)', report.summary.totalConfirmedErrors, `Trên ${report.summary.uniqueConfirmedErrorRecords.toLocaleString('vi-VN')} bản ghi duy nhất`, 'FFFEE2E2'],
+    [6, 'Tổng số lượt cảnh báo (Nhóm 2)', report.summary.totalWarnings, `Trên ${report.summary.uniqueWarningRecords.toLocaleString('vi-VN')} bản ghi duy nhất`, 'FFFEF3C7'],
+    [7, 'Tổng số lượt thiếu dữ liệu / sai định dạng (Nhóm 3)', report.summary.totalMissingData, `Trên ${report.summary.uniqueMissingDataRecords.toLocaleString('vi-VN')} bản ghi duy nhất`, 'FFF1F5F9'],
+    [8, 'Tổng số dòng dịch vụ XML3 hợp lệ hoàn toàn (Nhóm 4)', report.summary.totalValidRecords, 'Không vi phạm lỗi, cảnh báo hay thiếu dữ liệu', 'FFDCFCE7'],
+    [9, 'Chi tiết: Lỗi mã máy (LOI_MA_MAY)', report.summary.categoryCounts.LOI_MA_MAY, `Số dịch vụ trong danh mục cấu hình: ${config.machineRules.length}`],
+    [10, 'Chi tiết: Lỗi trình tự thời gian (LOI_THOI_GIAN)', report.summary.categoryCounts.LOI_THOI_GIAN, 'Kiểm tra đủ 10 cặp thời gian'],
+    [11, 'Chi tiết: Nghi ngờ trùng y lệnh (TRUNG_Y_LENH)', report.summary.categoryCounts.TRUNG_Y_LENH, 'Cùng MA_BAC_SI + NGAY_YL trên XML2 (Thuốc) và/hoặc XML3 (DVKT) cho >= 2 bệnh nhân'],
+    [12, 'Chi tiết: Trùng thời điểm thực hiện (TRUNG_THOI_DIEM)', report.summary.categoryCounts.TRUNG_THOI_DIEM, 'Cùng NGUOI_THUC_HIEN + NGAY_TH_YL cho >= 2 bệnh nhân (trừ Giường)'],
+    [13, 'Chi tiết: Nghi ngờ trùng giường (TRUNG_GIUONG)', report.summary.categoryCounts.TRUNG_GIUONG, 'Cùng MA_KHOA + MA_GIUONG có giao nhau thời gian nằm viện'],
+    [14, `Chi tiết: Giờ rời giường nội khoa đến lúc ra viện vượt quá ${config.maxResultToDischargeHours} giờ`, report.summary.categoryCounts.VUOT_4_GIO, 'Chỉ so sánh NGAY_KQ dịch vụ "Giường nội khoa" ngày xuất viện với NGAY_RA'],
+    [15, 'Chi tiết: Thiếu dữ liệu / Lỗi TEN_VAT_TU (Găng tay, Khẩu trang)', report.summary.categoryCounts.THIEU_DU_LIEU, 'Thiếu trường bắt buộc, sai định dạng hoặc TEN_VAT_TU chứa Găng tay/Khẩu trang'],
+    [16, 'Chi tiết: Bất thường liên kết XML1 - XML2/XML3', report.summary.categoryCounts.BAT_THUONG_LIEN_KET, 'Thiếu MA_LK hoặc XML1 trùng MA_LK'],
+    [17, 'Chi tiết: Các trường hợp cần xác minh', report.summary.categoryCounts.CAN_XAC_MINH, 'Khác biệt MA_KHOA, bàn giao giường, trùng MA_LK'],
   ];
 
   summaryRows.forEach((item, idx) => {
@@ -414,10 +435,46 @@ export function downloadSampleTemplateFiles(): void {
     },
   ];
 
+  const xml2Data = [
+    {
+      MA_LK: 'LK_MAU_001',
+      STT: 1,
+      MA_THUOC: 'TH001',
+      TEN_THUOC: 'Paracetamol 500mg',
+      MA_KHOA: 'K01',
+      MA_BAC_SI: 'BS001',
+      NGAY_YL: '05/11/2026 08:00:00',
+      NGAY_TH_YL: '05/11/2026 08:15:00',
+      HAM_LUONG: '500mg',
+      DUONG_DUNG: 'Uống',
+      SO_LUONG: 2,
+      DON_VI_TINH: 'Viên',
+    },
+    {
+      MA_LK: 'LK_MAU_002',
+      STT: 1,
+      MA_THUOC: 'TH002',
+      TEN_THUOC: 'Amoxicillin 500mg',
+      MA_KHOA: 'K01',
+      MA_BAC_SI: 'BS001',
+      NGAY_YL: '05/11/2026 08:00:00',
+      NGAY_TH_YL: '05/11/2026 08:20:00',
+      HAM_LUONG: '500mg',
+      DUONG_DUNG: 'Uống',
+      SO_LUONG: 2,
+      DON_VI_TINH: 'Viên',
+    },
+  ];
+
   const wb1 = XLSX.utils.book_new();
   const ws1 = XLSX.utils.json_to_sheet(xml1Data);
   XLSX.utils.book_append_sheet(wb1, ws1, 'Sheet1');
   XLSX.writeFile(wb1, 'XML1_Mau_GiaLap.xlsx');
+
+  const wb2 = XLSX.utils.book_new();
+  const ws2 = XLSX.utils.json_to_sheet(xml2Data);
+  XLSX.utils.book_append_sheet(wb2, ws2, 'Sheet1');
+  XLSX.writeFile(wb2, 'XML2_Mau_GiaLap.xlsx');
 
   const wb3 = XLSX.utils.book_new();
   const ws3 = XLSX.utils.json_to_sheet(xml3Data);

@@ -198,7 +198,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
           </button>
           <button
             onClick={() => onSaveToStorage(config)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
             <Save className="w-3.5 h-3.5" />
             <span>Lưu cấu hình</span>
@@ -216,10 +216,10 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
               </h3>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                 Phần mềm chỉ kiểm tra trường MA_MAY đối với các dịch vụ nằm trong danh mục
-                do bạn tự khai báo tại đây (không tự ý mặc định dịch vụ nào).
+                do bạn tự khai báo tại đây (mặc định gồm 13 nhóm dịch vụ phổ biến).
               </p>
             </div>
-            <span className="text-xs font-mono-tabular font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md shrink-0">
+            <span className="text-xs font-mono-tabular font-semibold text-sky-800 shrink-0">
               {config.machineRules.length} dịch vụ
             </span>
           </div>
@@ -231,7 +231,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Nhập tên dịch vụ hoặc từ khóa (vd: Siêu âm ổ bụng)..."
-              className="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-600/30 focus:border-sky-600"
             />
             <select
               value={newMatchType}
@@ -240,7 +240,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
                   e.target.value as 'exact' | 'prefix' | 'keyword'
                 )
               }
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-600/30 focus:border-sky-600"
             >
               <option value="prefix">Bắt đầu bằng</option>
               <option value="exact">Khớp chính xác tên</option>
@@ -248,7 +248,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
             </select>
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-sky-700 hover:bg-sky-800 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span>Thêm</span>
@@ -331,7 +331,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
                 value={bulkText}
                 onChange={(e) => setBulkText(e.target.value)}
                 placeholder={'Siêu âm ổ bụng\nX-quang ngực thẳng\nChụp CT Scanner\nĐiện tim thường'}
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-sky-600/30 focus:border-sky-600"
               />
               <div className="flex justify-end gap-2">
                 <button
@@ -344,7 +344,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
                 <button
                   type="button"
                   onClick={handleAddBulk}
-                  className="px-3.5 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg cursor-pointer"
+                  className="px-3.5 py-1.5 text-xs font-semibold bg-sky-700 hover:bg-sky-800 text-white rounded-lg cursor-pointer"
                 >
                   Thêm vào danh mục
                 </button>
@@ -360,7 +360,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
               value={catalogSearch}
               onChange={(e) => setCatalogSearch(e.target.value)}
               placeholder="Tìm kiếm dịch vụ trong danh mục..."
-              className="w-full pl-9 pr-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full pl-9 pr-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-600/30 focus:border-sky-600"
             />
           </div>
 
@@ -385,7 +385,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
                           type="text"
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
-                          className="flex-1 min-w-[180px] px-2.5 py-1 text-sm border border-blue-400 rounded focus:outline-none"
+                          className="flex-1 min-w-[180px] px-2.5 py-1 text-sm border border-sky-500 rounded focus:outline-none"
                         />
                         <select
                           value={editMatchType}
@@ -443,7 +443,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
                               setEditName(rule.serviceName);
                               setEditMatchType(rule.matchType);
                             }}
-                            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded cursor-pointer"
+                            className="p-1.5 text-slate-400 hover:text-sky-700 hover:bg-sky-50 rounded cursor-pointer"
                             title="Chỉnh sửa"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
@@ -481,7 +481,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
                 onChange={(e) =>
                   updateConfig({ enableMachineCodeCheck: e.target.checked })
                 }
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                className="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-600"
               />
               <div>
                 <p className="text-sm font-medium text-slate-900">
@@ -500,7 +500,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
                 onChange={(e) =>
                   updateConfig({ enableMaMay3176Check: e.target.checked })
                 }
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                className="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-600"
               />
               <div>
                 <p className="text-sm font-medium text-slate-900">
@@ -520,7 +520,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
                 onChange={(e) =>
                   updateConfig({ enableTimeOrderCheck: e.target.checked })
                 }
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                className="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-600"
               />
               <div>
                 <p className="text-sm font-medium text-slate-900">
@@ -540,14 +540,14 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
                 onChange={(e) =>
                   updateConfig({ enableDuplicateOrderCheck: e.target.checked })
                 }
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                className="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-600"
               />
               <div>
                 <p className="text-sm font-medium text-slate-900">
                   Kiểm tra trùng y lệnh bác sĩ (MA_BAC_SI + NGAY_YL)
                 </p>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Cùng MA_BAC_SI và cùng NGAY_YL nhưng khác tên bệnh nhân (loại trừ dịch vụ Giường và Khí dung).
+                  Đối chiếu XML2 (Thuốc) và XML3 (DVKT) cùng MA_BAC_SI và NGAY_YL cho từ 2 bệnh nhân trở lên (loại trừ Giường và Khí dung).
                 </p>
               </div>
             </label>
@@ -562,7 +562,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
                     enableSimultaneousExecutionCheck: e.target.checked,
                   })
                 }
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                className="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-600"
               />
               <div>
                 <p className="text-sm font-medium text-slate-900">
@@ -582,7 +582,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
                 onChange={(e) =>
                   updateConfig({ enableDuplicateBedCheck: e.target.checked })
                 }
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                className="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-600"
               />
               <div>
                 <p className="text-sm font-medium text-slate-900">
@@ -605,7 +605,7 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
                       enableMaxResultToDischargeCheck: e.target.checked,
                     })
                   }
-                  className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  className="mt-1 h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-600"
                 />
                 <div>
                   <p className="text-sm font-medium text-slate-900">
@@ -633,8 +633,22 @@ export const ConfigScreen: React.FC<ConfigScreenProps> = ({
                       updateConfig({ maxResultToDischargeHours: val });
                     }
                   }}
-                  className="w-24 px-2.5 py-1.5 text-sm font-mono-tabular border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-24 px-2.5 py-1.5 text-sm font-mono-tabular border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-600/30 focus:border-sky-600"
                 />
+              </div>
+            </div>
+
+            {/* Medical Supply Filter Read-only Rule Summary */}
+            <div className="pt-3 border-t border-slate-200">
+              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-1">
+                <p className="text-xs font-semibold text-slate-900">
+                  Quy tắc kiểm tra vật tư y tế (TEN_VAT_TU)
+                </p>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Chỉ cảnh báo <strong className="text-slate-900">Găng tay</strong> và{' '}
+                  <strong className="text-slate-900">Khẩu trang</strong>. Tự động bỏ qua{' '}
+                  <strong className="text-slate-900">Bơm tiêm, Kim tiêm</strong> và các vật tư thông thường khác.
+                </p>
               </div>
             </div>
           </div>
